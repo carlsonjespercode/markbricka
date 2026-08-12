@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Märkbricka – CSV-generator · Oljibe Stålbyggnad AB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --yellow:       #FDC224;
+    --yellow-dk:    #E9B521;
+    --ink:          #1A1A1A;
+    --gray-light:   #E3E3E3;
+    --gray-mid:     #BDBCBC;
+    --gray-dark:    #706F6F;
+    --danger:       #c0392b;
+    --bg:           #EFEFEF;
+    --panel:        #FFFFFF;
+    --border:       #E3E3E3;
+    --radius:       8px;
+    --font:         'Open Sans', Calibri, Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font);
+    font-weight: 400;
+    font-size: 14px;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  /* ── HEADER ─────────────────────────────────────── */
+  .app-header {
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 clamp(16px, 4vw, 32px);
+    height: 64px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .header-logo {
+    display: inline-block;
+    background: #fff;
+    padding: 7px 12px;
+    line-height: 0;
+    flex-shrink: 0;
+  }
+
+  .header-logo img {
+    height: 32px;
+    width: auto;
+    display: block;
+  }
+
+  .header-divider {
+    width: 1px;
+    height: 28px;
+    background: rgba(255,255,255,0.15);
+    flex-shrink: 0;
+  }
+
+  .header-title {
+    color: rgba(255,255,255,0.55);
+    font-size: 13px;
+    font-weight: 300;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  /* ── LAYOUT ──────────────────────────────────────── */
+  .wrap {
+    max-width: 660px;
+    margin: 0 auto;
+    padding: 32px 16px 48px;
+  }
+
+  .page-heading {
+    margin-bottom: 28px;
+  }
+
+  .page-heading h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.2;
+    border-left: 3px solid var(--yellow);
+    padding-left: 12px;
+  }
+
+  .page-heading p {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-dark);
+    margin-top: 6px;
+    padding-left: 15px;
+    line-height: 1.6;
+  }
+
+  /* ── PANEL ───────────────────────────────────────── */
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 16px;
+  }
+
+  .panel h2 {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--gray-dark);
+    margin-bottom: 18px;
+  }
+
+  /* ── FORM ────────────────────────────────────────── */
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 96px;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--gray-dark);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"],
+  input[type="number"] {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 400;
+    background: #FAFAFA;
+    color: var(--ink);
+    transition: border-color 0.15s, background 0.15s;
+    min-height: 44px;
+  }
+
+  input:focus {
+    outline: none;
+    border-color: var(--yellow);
+    background: #fff;
+  }
+
+  /* ── BUTTONS ─────────────────────────────────────── */
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font);
+    font-size: 14px;
+    font-weight: 600;
+    padding: 11px 18px;
+    min-height: 44px;
+    transition: background 0.15s, color 0.15s, opacity 0.15s;
+  }
+
+  .btn-primary {
+    background: var(--yellow);
+    color: var(--ink);
+    width: 100%;
+  }
+  .btn-primary:hover   { background: var(--yellow-dk); }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-export {
+    background: var(--ink);
+    color: #fff;
+    width: 100%;
+    font-size: 14px;
+    padding: 13px 18px;
+    letter-spacing: 0.02em;
+  }
+  .btn-export:hover    { background: #2c2c2c; }
+  .btn-export:disabled { background: var(--gray-mid); cursor: not-allowed; }
+
+  .btn-clear {
+    background: transparent;
+    color: var(--gray-dark);
+    border: 1.5px solid var(--border);
+    font-weight: 400;
+    width: 100%;
+  }
+  .btn-clear:hover { background: #F5F5F5; border-color: var(--gray-mid); }
+
+  /* ── TABLE ───────────────────────────────────────── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    color: var(--gray-dark);
+    font-weight: 600;
+    font-size: 11px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 0 8px 10px;
+    border-bottom: 1.5px solid var(--border);
+  }
+
+  td {
+    padding: 10px 8px;
+    border-bottom: 1px solid #F2F2F2;
+    color: var(--ink);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  td.num {
+    color: var(--gray-mid);
+    width: 32px;
+    font-size: 12px;
+  }
+
+  td.actions { width: 36px; text-align: right; }
+
+  .row-delete {
+    background: transparent;
+    border: none;
+    color: var(--gray-mid);
+    font-size: 15px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    min-height: 32px;
+    line-height: 1;
+  }
+  .row-delete:hover { background: #FDECEA; color: var(--danger); }
+
+  .antal-edit {
+    color: var(--gray-dark);
+    font-size: 12px;
+    cursor: pointer;
+    border-bottom: 1px dashed var(--gray-mid);
+    padding-bottom: 1px;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .antal-edit:hover { color: var(--ink); border-color: var(--ink); }
+
+  .antal-input {
+    width: 58px;
+    padding: 2px 6px;
+    font-family: var(--font);
+    font-size: 12px;
+    border: 1.5px solid var(--yellow);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+    outline: none;
+    min-height: auto;
+  }
+
+  /* ── STATE & FEEDBACK ────────────────────────────── */
+  .empty-state {
+    text-align: center;
+    color: var(--gray-mid);
+    font-size: 13px;
+    font-weight: 300;
+    padding: 28px 0;
+  }
+
+  .summary {
+    font-size: 13px;
+    font-weight: 300;
+    color: var(--gray-dark);
+    margin: 0 0 16px;
+    line-height: 1.5;
+  }
+  .summary strong { color: var(--ink); font-weight: 600; }
+
+  .footer-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .error-msg {
+    color: var(--danger);
+    font-size: 12px;
+    font-weight: 400;
+    margin-top: 8px;
+    min-height: 16px;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: #fff;
+    padding: 10px 20px;
+    border-left: 3px solid var(--yellow);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 400;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ── EXCEL IMPORT ───────────────────────────────── */
+  .drop-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 36px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+    min-height: 136px;
+    gap: 8px;
+    color: var(--gray-dark);
+  }
+  .drop-zone:hover, .drop-zone.drag-over {
+    border-color: var(--yellow);
+    background: #FFFCF0;
+  }
+  .drop-zone svg { color: var(--gray-mid); margin-bottom: 2px; }
+  .drop-zone p  { font-size: 14px; margin: 0; }
+  .drop-zone .drop-sub { font-size: 13px; }
+  .drop-zone .drop-sub button {
+    background: none; border: none; padding: 0;
+    font-family: var(--font); font-size: 13px; font-weight: 600;
+    color: var(--ink); text-decoration: underline;
+    cursor: pointer; min-height: auto;
+  }
+  .drop-zone .drop-fmt { font-size: 12px; color: var(--gray-mid); }
+
+  .import-file-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: #F5F5F5; border-radius: 6px;
+    margin-bottom: 18px; gap: 12px;
+  }
+  .import-file-bar span { font-size: 13px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .import-file-bar button {
+    background: none; border: none; padding: 4px 8px; min-height: auto;
+    font-family: var(--font); font-size: 12px; color: var(--gray-dark);
+    text-decoration: underline; cursor: pointer; font-weight: 400; flex-shrink: 0;
+  }
+
+  .import-field { margin-bottom: 18px; }
+
+  .import-filters { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+
+  .check-label {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 400; color: var(--ink);
+    cursor: pointer; text-transform: none; letter-spacing: 0; margin-bottom: 0;
+  }
+  .check-label input[type="checkbox"] {
+    width: 16px; height: 16px; min-height: auto;
+    accent-color: var(--yellow); cursor: pointer; flex-shrink: 0;
+  }
+
+  .range-row {
+    display: flex; gap: 10px; margin: 8px 0 0 24px;
+  }
+  .range-row input { width: 130px; }
+
+  .manual-list-wrap { margin: 8px 0 0 24px; }
+  .manual-list {
+    max-height: 220px; overflow-y: auto;
+    border: 1.5px solid var(--border); border-radius: 6px;
+  }
+  .manual-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-bottom: 1px solid #F2F2F2;
+    font-size: 13px; cursor: pointer;
+    text-transform: none; letter-spacing: 0; font-weight: 400; margin-bottom: 0;
+  }
+  .manual-row:last-child { border-bottom: none; }
+  .manual-row:hover { background: #FAFAFA; }
+  .manual-row input[type="checkbox"] {
+    width: 15px; height: 15px; min-height: auto;
+    accent-color: var(--yellow); cursor: pointer; flex-shrink: 0;
+  }
+  .manual-row-littra { flex: 1; }
+  .manual-row-antal  { font-size: 12px; color: var(--gray-dark); }
+  .manual-row-typ    { font-size: 11px; color: var(--gray-mid); min-width: 36px; text-align: right; }
+
+  .import-error { color: var(--danger); font-size: 12px; min-height: 16px; margin-top: 8px; }
+
+  .import-validation-error {
+    margin-top: 14px;
+    border: 1.5px solid #c0392b;
+    border-radius: var(--radius);
+    background: #fff5f5;
+    overflow: hidden;
+  }
+  .import-validation-error-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px;
+    background: #c0392b;
+    color: #fff;
+    font-size: 13px; font-weight: 600;
+  }
+  .import-validation-error-header button {
+    background: none; border: none; color: #fff; cursor: pointer;
+    font-size: 18px; line-height: 1; padding: 0 0 0 12px; min-height: auto;
+    opacity: 0.7;
+  }
+  .import-validation-error-header button:hover { opacity: 1; }
+  .import-validation-error-body {
+    padding: 12px 14px;
+  }
+  .import-validation-error-body p {
+    font-size: 12px; color: var(--gray-dark); margin-bottom: 10px; font-weight: 400;
+  }
+  .import-validation-error-body ul {
+    list-style: none; padding: 0; margin: 0;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .import-validation-error-body li {
+    font-size: 12px; color: var(--ink);
+    font-family: 'Courier New', monospace;
+    background: #fff; border: 1px solid #f0d0d0; border-radius: 4px;
+    padding: 5px 10px;
+  }
+
+  .btn-import {
+    background: var(--yellow); color: var(--ink);
+    width: 100%; margin-top: 18px;
+  }
+  .btn-import:hover { background: var(--yellow-dk); }
+
+  /* ── RESPONSIVE ──────────────────────────────────── */
+  @media (max-width: 500px) {
+    .field-row { grid-template-columns: 1fr 1fr; }
+    .field-row > div:last-child { grid-column: 1 / -1; }
+    .footer-actions { flex-direction: column; }
+    .header-title { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <a href="#" class="header-logo" aria-label="Oljibe Stålbyggnad AB">
+    <img src="brand_assets/Oljibe_Stalbyggnad_RGB.jpg" alt="Oljibe Stålbyggnad AB">
+  </a>
+  <div class="header-divider" aria-hidden="true"></div>
+  <span class="header-title">Märkbricka · Internt verktyg</span>
+</header>
+
+<div class="wrap">
+  <div class="page-heading">
+    <h1>Märkbricka – CSV-generator</h1>
+    <p>Fyll i kaplistenummer, littra och antal. Lägg till så många grupper du vill innan du exporterar.</p>
+  </div>
+
+  <!-- ── EXCEL IMPORT ─────────────────────────────── -->
+  <div class="panel" id="importPanel">
+    <h2>Importera från Excel</h2>
+
+    <!-- Drop-zon -->
+    <div class="drop-zone" id="dropZone" role="button" tabindex="0" aria-label="Dra och släpp Excel-fil eller klicka för att välja">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+        <polyline points="17 8 12 3 7 8"/>
+        <line x1="12" y1="3" x2="12" y2="15"/>
+      </svg>
+      <p>Dra och släpp en Excel-fil här</p>
+      <p class="drop-sub">eller <button type="button" id="dropBtn">välj fil från datorn</button></p>
+      <p class="drop-fmt">.xlsx &nbsp;·&nbsp; .xls</p>
+    </div>
+    <input type="file" id="importFileInput" accept=".xlsx,.xls" style="display:none" aria-hidden="true">
+
+    <!-- Laddat läge -->
+    <div id="importLoaded" style="display:none">
+
+      <div class="import-file-bar">
+        <span id="importFileName"></span>
+        <button type="button" id="resetImportBtn">Byt fil</button>
+      </div>
+
+      <div class="import-field">
+        <label for="importProjno">Kaplistenummer</label>
+        <input type="text" id="importProjno" placeholder="t.ex. 79600-001-5" maxlength="12">
+      </div>
+
+      <div class="import-filters">
+
+        <label class="check-label">
+          <input type="checkbox" id="excludeSkm">
+          Exkludera SKM-rader
+        </label>
+
+        <label class="check-label">
+          <input type="checkbox" id="useRange">
+          Välj radintervall
+        </label>
+        <div id="rangeRow" class="range-row" style="display:none">
+          <div>
+            <label for="rangeFrom">Från rad</label>
+            <input type="number" id="rangeFrom" min="15" placeholder="t.ex. 25">
+          </div>
+          <div>
+            <label for="rangeTo">Till rad</label>
+            <input type="number" id="rangeTo" min="15" placeholder="t.ex. 34">
+          </div>
+        </div>
+
+        <label class="check-label">
+          <input type="checkbox" id="manualSelectChk">
+          Välj rader manuellt
+        </label>
+        <div id="manualListWrap" class="manual-list-wrap" style="display:none">
+          <div id="manualList" class="manual-list" role="group" aria-label="Välj rader att importera"></div>
+        </div>
+
+      </div>
+
+      <div class="import-error" id="importError" role="alert"></div>
+      <button type="button" class="btn-import" id="importBtn">Läs in rader</button>
+    </div>
+  </div>
+
+  <!-- ── LÄGG TILL RADER ───────────────────────────── -->
+  <div class="panel">
+    <h2>Lägg till rader manuellt</h2>
+    <div class="field-row">
+      <div>
+        <label for="projno">Kaplistenummer</label>
+        <input type="text" id="projno" placeholder="t.ex. 79600-001-5" maxlength="12">
+      </div>
+      <div>
+        <label for="littra">Littra</label>
+        <input type="text" id="littra" placeholder="t.ex. SB201" maxlength="8">
+      </div>
+      <div>
+        <label for="antal">Antal</label>
+        <input type="number" id="antal" min="1" step="1" value="1">
+      </div>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+    <button class="btn-primary" id="addBtn">Lägg till rader</button>
+  </div>
+
+  <div class="panel">
+    <h2>Rader att exportera</h2>
+    <p class="summary" id="summary">Inga rader tillagda än.</p>
+    <table id="rowsTable" style="display:none">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Kaplistenummer</th>
+          <th>Littra</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rowsBody"></tbody>
+    </table>
+    <div class="empty-state" id="emptyState">Lägg till rader ovan för att komma igång.</div>
+
+    <div class="footer-actions">
+      <button class="btn-clear" id="clearBtn">Rensa allt</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Exportera</h2>
+    <label for="filename">Filnamn</label>
+    <input type="text" id="filename" placeholder="t.ex. markbricka_2026-06-29" style="margin-bottom:14px">
+    <button class="btn-export" id="exportBtn" disabled>Exportera CSV</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ── EXCEL IMPORT ──────────────────────────────────────────────────── */
+
+  let importRows = [];        // alla giltiga rader lästa från Excel
+  let manualChecked = {};     // excelRow → boolean för manuell markering
+
+  const dropZone       = document.getElementById('dropZone');
+  const dropBtn        = document.getElementById('dropBtn');
+  const importFileInput= document.getElementById('importFileInput');
+  const importLoaded   = document.getElementById('importLoaded');
+  const importFileName = document.getElementById('importFileName');
+  const resetImportBtn = document.getElementById('resetImportBtn');
+  const importProjno   = document.getElementById('importProjno');
+  const excludeSkm     = document.getElementById('excludeSkm');
+  const useRangeChk    = document.getElementById('useRange');
+  const rangeRow       = document.getElementById('rangeRow');
+  const rangeFrom      = document.getElementById('rangeFrom');
+  const rangeTo        = document.getElementById('rangeTo');
+  const manualSelectChk= document.getElementById('manualSelectChk');
+  const manualListWrap = document.getElementById('manualListWrap');
+  const manualList     = document.getElementById('manualList');
+  const importError    = document.getElementById('importError');
+  const importBtn      = document.getElementById('importBtn');
+
+  /* Läs Excel-fil med SheetJS */
+  function readExcelFile(file) {
+    const reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        const wb  = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const ws  = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+        importRows = [];
+        manualChecked = {};
+
+        // Data börjar på Excel-rad 15 → index 14
+        for (let i = 14; i < raw.length; i++) {
+          const r      = raw[i];
+          const littra = String(r[0] || '').trim();
+          if (!littra) continue;
+          const antal = Number(r[4]) || 0;   // kolumn E
+          const typ   = String(r[6] || '').trim(); // kolumn G
+          importRows.push({ littra, antal, typ, excelRow: i + 1 });
+          manualChecked[i + 1] = true;
+        }
+
+        importFileName.textContent = file.name;
+        dropZone.style.display  = 'none';
+        importLoaded.style.display = 'block';
+        renderManualList();
+      } catch (err) {
+        showImportError('Kunde inte läsa filen. Kontrollera att det är en giltig Excel-fil (.xlsx / .xls).');
+      }
+    };
+    reader.onerror = function () {
+      showImportError('Filen kunde inte läsas.');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function getFilteredRows() {
+    let rows = [...importRows];
+
+    if (excludeSkm.checked)
+      rows = rows.filter(r => !r.typ.toUpperCase().includes('SKM'));
+
+    if (useRangeChk.checked) {
+      const from = parseInt(rangeFrom.value, 10);
+      const to   = parseInt(rangeTo.value,   10);
+      if (!isNaN(from)) rows = rows.filter(r => r.excelRow >= from);
+      if (!isNaN(to))   rows = rows.filter(r => r.excelRow <= to);
+    }
+
+    return rows;
+  }
+
+  function renderManualList() {
+    if (!manualSelectChk.checked) return;
+    const rows = getFilteredRows();
+    manualList.innerHTML = '';
+    if (rows.length === 0) {
+      manualList.innerHTML = '<p style="padding:12px;font-size:13px;color:var(--gray-mid);text-align:center">Inga rader att visa.</p>';
+      return;
+    }
+    rows.forEach(row => {
+      const label = document.createElement('label');
+      label.className = 'manual-row';
+      const chk = document.createElement('input');
+      chk.type    = 'checkbox';
+      chk.checked = manualChecked[row.excelRow] !== false;
+      chk.addEventListener('change', () => { manualChecked[row.excelRow] = chk.checked; });
+
+      const littraSpan = document.createElement('span');
+      littraSpan.className   = 'manual-row-littra';
+      littraSpan.textContent = row.littra;
+
+      const antalSpan = document.createElement('span');
+      antalSpan.className   = 'manual-row-antal';
+      antalSpan.textContent = '×' + row.antal;
+
+      const typSpan = document.createElement('span');
+      typSpan.className   = 'manual-row-typ';
+      typSpan.textContent = row.typ;
+
+      label.append(chk, littraSpan, antalSpan, typSpan);
+      manualList.appendChild(label);
+    });
+  }
+
+  function showImportError(msg) {
+    importError.textContent = msg;
+    if (msg) setTimeout(() => { importError.textContent = ''; }, 4000);
+  }
+
+  /* Visar en dismissbar varningsruta med lista över ogiltiga littra-värden */
+  function showLittraWarning(invalidRows) {
+    // Ta bort eventuell befintlig varning
+    const existing = document.getElementById('littraWarning');
+    if (existing) existing.remove();
+
+    const box = document.createElement('div');
+    box.id = 'littraWarning';
+    box.className = 'import-validation-error';
+
+    const header = document.createElement('div');
+    header.className = 'import-validation-error-header';
+    header.innerHTML =
+      '<span>Littra-värden överstiger maxlängd (8 tecken)</span>' +
+      '<button type="button" aria-label="Stäng varning">✕</button>';
+    header.querySelector('button').addEventListener('click', () => box.remove());
+
+    const body = document.createElement('div');
+    body.className = 'import-validation-error-body';
+
+    const intro = document.createElement('p');
+    intro.textContent =
+      'Följande rader kan inte läsas in. Avmarkera dem manuellt eller justera filen:';
+
+    const ul = document.createElement('ul');
+    invalidRows.forEach(r => {
+      const li = document.createElement('li');
+      li.textContent =
+        'Rad ' + r.excelRow + ': "' + r.littra + '" (' + r.littra.length + ' tecken)';
+      ul.appendChild(li);
+    });
+
+    body.append(intro, ul);
+    box.append(header, body);
+
+    // Infoga varningen precis före "Läs in rader"-knappen
+    importBtn.insertAdjacentElement('beforebegin', box);
+  }
+
+  function resetImport() {
+    importRows    = [];
+    manualChecked = {};
+    importProjno.value    = '';
+    excludeSkm.checked    = false;
+    useRangeChk.checked   = false;
+    rangeFrom.value       = '';
+    rangeTo.value         = '';
+    manualSelectChk.checked = false;
+    rangeRow.style.display      = 'none';
+    manualListWrap.style.display = 'none';
+    manualList.innerHTML         = '';
+    importError.textContent      = '';
+    importFileInput.value        = '';
+    importLoaded.style.display = 'none';
+    dropZone.style.display     = '';
+  }
+
+  /* Drag & drop */
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', ()  => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) readExcelFile(file);
+  });
+  dropZone.addEventListener('click', e => {
+    if (e.target !== dropBtn) importFileInput.click();
+  });
+  dropZone.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); importFileInput.click(); }
+  });
+  dropBtn.addEventListener('click', e => { e.stopPropagation(); importFileInput.click(); });
+  importFileInput.addEventListener('change', () => {
+    if (importFileInput.files[0]) readExcelFile(importFileInput.files[0]);
+  });
+
+  resetImportBtn.addEventListener('click', resetImport);
+
+  /* Filter-interaktioner */
+  excludeSkm.addEventListener('change', renderManualList);
+
+  useRangeChk.addEventListener('change', () => {
+    rangeRow.style.display = useRangeChk.checked ? '' : 'none';
+    renderManualList();
+  });
+  rangeFrom.addEventListener('input', renderManualList);
+  rangeTo.addEventListener('input',   renderManualList);
+
+  manualSelectChk.addEventListener('change', () => {
+    manualListWrap.style.display = manualSelectChk.checked ? '' : 'none';
+    renderManualList();
+  });
+
+  /* Läs in rader */
+  importBtn.addEventListener('click', () => {
+    const projno = importProjno.value.trim();
+    if (!projno) {
+      showImportError('Fyll i kaplistenumret innan du läser in rader.');
+      importProjno.focus();
+      return;
+    }
+
+    let rows = getFilteredRows();
+    if (manualSelectChk.checked)
+      rows = rows.filter(r => manualChecked[r.excelRow] !== false);
+
+    if (rows.length === 0) {
+      showImportError('Inga rader att importera med nuvarande inställningar.');
+      return;
+    }
+
+    // Validera littra-längd (max 8 tecken) på de valda raderna
+    const tooLong = rows.filter(r => r.littra.length > 8);
+    if (tooLong.length > 0) {
+      showLittraWarning(tooLong);
+      return;
+    }
+
+    // Rensa eventuell kvarvarande varning
+    const existingWarning = document.getElementById('littraWarning');
+    if (existingWarning) existingWarning.remove();
+
+    rows.forEach(r => {
+      if (r.antal > 0)
+        groups.push({ id: nextId++, projno, littra: r.littra, antal: r.antal });
+    });
+
+    render();
+    showToast(rows.length + ' rader importerade från Excel.');
+    resetImport();
+  });
+
+  /* ── BEFINTLIG LOGIK ───────────────────────────────────────────────── */
+
+  // Varje "rad" i listan = en grupp (projektnummer + littra), med info om hur många
+  // upprepade CSV-rader den expanderar till vid export.
+  let groups = [];
+  let nextId = 1;
+
+  const projnoInput = document.getElementById('projno');
+  const littraInput = document.getElementById('littra');
+  const antalInput = document.getElementById('antal');
+  const addBtn = document.getElementById('addBtn');
+  const errorMsg = document.getElementById('errorMsg');
+  const rowsBody = document.getElementById('rowsBody');
+  const rowsTable = document.getElementById('rowsTable');
+  const emptyState = document.getElementById('emptyState');
+  const summary = document.getElementById('summary');
+  const clearBtn = document.getElementById('clearBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const filenameInput = document.getElementById('filename');
+  const toast = document.getElementById('toast');
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 1800);
+  }
+
+  function showError(text) {
+    errorMsg.textContent = text;
+    if (text) setTimeout(() => { errorMsg.textContent = ''; }, 3000);
+  }
+
+  function render() {
+    rowsBody.innerHTML = '';
+    if (groups.length === 0) {
+      rowsTable.style.display = 'none';
+      emptyState.style.display = 'block';
+      summary.textContent = 'Inga rader tillagda än.';
+      exportBtn.disabled = true;
+      return;
+    }
+    rowsTable.style.display = '';
+    emptyState.style.display = 'none';
+
+    let totalRows = 0;
+    groups.forEach((g, idx) => {
+      totalRows += g.antal;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="num">${idx + 1}</td>
+        <td>${escapeHtml(g.projno)}</td>
+        <td>${escapeHtml(g.littra)} <span class="antal-edit" data-id="${g.id}" title="Klicka för att redigera antal">×${g.antal}</span></td>
+        <td class="actions"><button class="row-delete" data-id="${g.id}" title="Ta bort">✕</button></td>
+      `;
+      rowsBody.appendChild(tr);
+    });
+
+    summary.innerHTML = `<strong>${groups.length}</strong> grupp(er) tillagda — totalt <strong>${totalRows}</strong> rader vid export.`;
+    exportBtn.disabled = false;
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  // Svensk Excel använder semikolon som kolumn-avgränsare i CSV (komma är decimaltecken).
+  // CSV-fält ska citeras om de innehåller semikolon, citattecken eller radbrytning.
+  function csvField(value) {
+    const str = String(value);
+    if (/[";\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  addBtn.addEventListener('click', () => {
+    const projno = projnoInput.value.trim();
+    const littra = littraInput.value.trim();
+    const antal = parseInt(antalInput.value, 10);
+
+    if (!projno || !littra) {
+      showError('Fyll i både kaplistenummer och littra.');
+      return;
+    }
+    if (!Number.isInteger(antal) || antal < 1) {
+      showError('Antal måste vara ett heltal som är minst 1.');
+      return;
+    }
+    if (antal > 1000) {
+      showError('Antal verkar väldigt högt (max 1000) — kontrollera värdet.');
+      return;
+    }
+
+    groups.push({ id: nextId++, projno, littra, antal });
+    render();
+
+    // Behåll kaplistenummer (samma kaplista används ofta för flera littra i rad),
+    // återställ bara littra och antal. Fokus går till littra för snabbt nästa-flöde.
+    littraInput.value = '';
+    antalInput.value = '1';
+    littraInput.focus();
+  });
+
+  // Tillåt Enter-tangenten i fälten för snabbare arbetsflöde.
+  [projnoInput, littraInput, antalInput].forEach(el => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addBtn.click();
+      }
+    });
+  });
+
+  rowsBody.addEventListener('click', (e) => {
+    const btn = e.target.closest('.row-delete');
+    if (btn) {
+      const id = parseInt(btn.dataset.id, 10);
+      groups = groups.filter(g => g.id !== id);
+      render();
+      return;
+    }
+    const antalSpan = e.target.closest('.antal-edit');
+    if (antalSpan) activateAntalEdit(antalSpan);
+  });
+
+  function activateAntalEdit(span) {
+    const id    = parseInt(span.dataset.id, 10);
+    const group = groups.find(g => g.id === id);
+    if (!group) return;
+
+    const prevAntal = group.antal;
+    let cancelled   = false;
+
+    const input = document.createElement('input');
+    input.type      = 'number';
+    input.min       = '1';
+    input.value     = prevAntal;
+    input.className = 'antal-input';
+
+    span.replaceWith(input);
+    input.focus();
+    input.select();
+
+    input.addEventListener('blur', () => {
+      if (cancelled) { render(); return; }
+      const val = parseInt(input.value, 10);
+      group.antal = (!isNaN(val) && val >= 1) ? val : prevAntal;
+      render();
+    });
+
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+      if (e.key === 'Escape') { cancelled = true;   input.blur(); }
+    });
+  }
+
+  clearBtn.addEventListener('click', () => {
+    if (groups.length === 0) return;
+    if (confirm('Rensa alla tillagda rader?')) {
+      groups = [];
+      render();
+    }
+  });
+
+  exportBtn.addEventListener('click', () => {
+    if (groups.length === 0) return;
+
+    const lines = [];
+    lines.push('OLJIBE1;');
+    lines.push('txtProjNo;txtUnit');
+    groups.forEach(g => {
+      for (let i = 0; i < g.antal; i++) {
+        lines.push(`${csvField(g.projno)};${csvField(g.littra)}`);
+      }
+    });
+
+    const csvContent = lines.join('\r\n');
+    // BOM för att Excel ska tolka åäö korrekt vid dubbelklick-öppning.
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+
+    let filename = filenameInput.value.trim();
+    if (!filename) {
+      filename = 'markbricka_' + new Date().toISOString().slice(0, 10);
+    }
+    if (!filename.toLowerCase().endsWith('.csv')) {
+      filename += '.csv';
+    }
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showToast('Exporterad: ' + filename);
+  });
+
+  render();
+</script>
+</body>
+</html>
